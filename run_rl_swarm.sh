@@ -9,9 +9,13 @@ export IDENTITY_PATH
 export GENSYN_RESET_CONFIG
 export CONNECT_TO_TESTNET=true
 export ORG_ID
-export HF_HUB_DOWNLOAD_TIMEOUT=120  # 2 minutes
+export HF_HUB_DOWNLOAD_TIMEOUT=600  # 10 minutes
 export SWARM_CONTRACT="0x7745a8FE4b8D2D2c3BB103F8dCae822746F35Da0"
-export HUGGINGFACE_ACCESS_TOKEN="None"
+export HUGGINGFACE_ACCESS_TOKEN=""
+export HF_TOKEN=""
+export PYTORCH_MPS_HIGH_WATERMARK_RATIO=0.0
+export PYTORCH_ENABLE_MPS_FALLBACK=1
+export HF_ENDPOINT=https://hf-mirror.com
 
 # Path to an RSA private key. If this path does not exist, a new key pair will be created.
 # Remove this file if you want a new PeerID.
@@ -146,7 +150,7 @@ if [ "$CONNECT_TO_TESTNET" = true ]; then
         echo "Building server"
         yarn build > "$ROOT/logs/yarn.log" 2>&1
     fi
-    yarn start >> "$ROOT/logs/yarn.log" 2>&1 & # Run in background and log output
+    PORT=3001 yarn start >> "$ROOT/logs/yarn.log" 2>&1 & # Run in background and log output
 
     SERVER_PID=$!  # Store the process ID
     echo "Started server process: $SERVER_PID"
@@ -154,13 +158,13 @@ if [ "$CONNECT_TO_TESTNET" = true ]; then
 
     # Try to open the URL in the default browser
     if [ -z "$DOCKER" ]; then
-        if open http://localhost:3000 2> /dev/null; then
-            echo_green ">> Successfully opened http://localhost:3000 in your default browser."
+        if open http://localhost:3001 2> /dev/null; then
+            echo_green ">> Successfully opened http://localhost:3001 in your default browser."
         else
-            echo ">> Failed to open http://localhost:3000. Please open it manually."
+            echo ">> Failed to open http://localhost:3001. Please open it manually."
         fi
     else
-        echo_green ">> Please open http://localhost:3000 in your host browser."
+        echo_green ">> Please open http://localhost:3001 in your host browser."
     fi
 
     cd ..
@@ -177,7 +181,7 @@ if [ "$CONNECT_TO_TESTNET" = true ]; then
     # Wait until the API key is activated by the client
     echo "Waiting for API key to become activated..."
     while true; do
-        STATUS=$(curl -s "http://localhost:3000/api/get-api-key-status?orgId=$ORG_ID")
+        STATUS=$(curl -s "http://localhost:3001/api/get-api-key-status?orgId=$ORG_ID")
         if [[ "$STATUS" == "activated" ]]; then
             echo "API key is activated! Proceeding..."
             break
@@ -247,35 +251,35 @@ fi
 echo_green ">> Done!"
 
 
-echo -en $GREEN_TEXT
-read -p ">> Would you like to push models you train in the RL swarm to the Hugging Face Hub? [y/N] " yn
-echo -en $RESET_TEXT
-yn=${yn:-N} # Default to "N" if the user presses Enter
-case $yn in
-    [Yy]*) read -p "Enter your Hugging Face access token: " HUGGINGFACE_ACCESS_TOKEN ;;
-    [Nn]*) HUGGINGFACE_ACCESS_TOKEN="None" ;;
-    *) echo ">>> No answer was given, so NO models will be pushed to Hugging Face Hub" && HUGGINGFACE_ACCESS_TOKEN="None" ;;
-esac
+# echo -en $GREEN_TEXT
+# read -p ">> Would you like to push models you train in the RL swarm to the Hugging Face Hub? [y/N] " yn
+# echo -en $RESET_TEXT
+# yn=${yn:-N} # Default to "N" if the user presses Enter
+# case $yn in
+#     [Yy]*) read -p "Enter your Hugging Face access token: " HUGGINGFACE_ACCESS_TOKEN ;;
+#     [Nn]*) HUGGINGFACE_ACCESS_TOKEN="None" ;;
+#     *) echo ">>> No answer was given, so NO models will be pushed to Hugging Face Hub" && HUGGINGFACE_ACCESS_TOKEN="None" ;;
+# esac
 
 
-echo -en $GREEN_TEXT
-read -p ">> Enter the name of the model you want to use in huggingface repo/name format, or press [Enter] to use the default model. " MODEL_NAME
-echo -en $RESET_TEXT
+# echo -en $GREEN_TEXT
+# read -p ">> Enter the name of the model you want to use in huggingface repo/name format, or press [Enter] to use the default model. " MODEL_NAME
+# echo -en $RESET_TEXT
 
 # Only export MODEL_NAME if user provided a non-empty value
-if [ -n "$MODEL_NAME" ]; then
+if [ -n "${MODEL_NAME:-}" ]; then
     export MODEL_NAME
     echo_green ">> Using model: $MODEL_NAME"
 else
     echo_green ">> Using default model from config"
 fi
-#logout to prevent weird env issues, if it fails unset and try again
-if ! hf auth logout > /dev/null 2>&1; then
-    unset HF_TOKEN
-    unset HUGGING_FACE_HUB_TOKEN
-    # if it fails a second time, report stderr
-    hf auth logout > /dev/null 2>&1
-fi
+# Auto-logout logic removed to prevent unsetting HF_TOKEN
+# if ! hf auth logout > /dev/null 2>&1; then
+#     unset HF_TOKEN
+#     unset HUGGING_FACE_HUB_TOKEN
+#     # if it fails a second time, report stderr
+#     hf auth logout > /dev/null 2>&1
+# fi
 
 echo -en $RESET_TEXT
 echo_green ">> Good luck in the swarm!"

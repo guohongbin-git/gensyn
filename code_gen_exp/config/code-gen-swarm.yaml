@@ -13,8 +13,8 @@ hydra:
 training:
   max_round: 1000000
   max_stage: 1
-  hf_push_frequency: 1
-  num_generations: 2
+  hf_push_frequency: 10000000
+  num_generations: 4
   num_transplant_trees: 2
   seed: 42
   dtype: 'float32'
@@ -30,7 +30,7 @@ blockchain:
   swarm_contract_address: ${oc.env:SWARM_CONTRACT,null} # This is set by modal-login in run_rl_swarm.sh
   org_id: ${oc.env:ORG_ID,null} # This is set by modal-login in run_rl_swarm.sh
   mainnet_chain_id: 685685 # currently unused, will be used with WalletSwarmCoordinator
-  modal_proxy_url: "http://localhost:3000/api/"
+  modal_proxy_url: "http://localhost:3001/api/"
   swarm_coordinator_abi_path: "code_gen_exp/contracts/SwarmCoordinator_0.4.2.json"
 
 
@@ -62,6 +62,7 @@ game_manager:
       epsilon_high: 0.28
       max_new_tokens: ${training.max_new_tokens}
       num_generations: ${training.num_generations}
+      minibatch_size: 4
     log_with: wandb
     log_dir: ${log_dir}
     judge_base_url: ${eval.judge_base_url}
@@ -85,16 +86,16 @@ game_manager:
   data_manager:
     _target_: code_gen_exp.src.solver_data.CodeGenerationDataManager
     system_prompt: 'solver'
-    batch_size: 2
-    local_batch_size: 1
-    proposer_batch_size: 1
+    batch_size: 4
+    local_batch_size: 2
+    proposer_batch_size: 2
     num_generations: ${training.num_generations}
     num_transplant_trees: ${training.num_transplant_trees}
   communication_kwargs:
     identity_path: ${oc.env:IDENTITY_PATH,null}
-    startup_timeout: 120
+    startup_timeout: 300
     beam_size: 10
-    get_retries: 1
+    get_retries: 10
   coordinator:
     _target_: code_gen_exp.src.coordinator.ModalSwarmCoordinator
     web3_url: ${blockchain.alchemy_url}
@@ -115,10 +116,10 @@ proposer:
   service_config:
     _target_: code_gen_exp.src.proposer_service.ProposerServiceConfig
     model: ${oc.env:MODEL_NAME, ${gpu_model_choice:${default_large_model_pool},${default_small_model_pool}}} 
-    num_proposals: 3
-    train_batch_size: 3   
+    num_proposals: 2
+    train_batch_size: 2   
     identity_path: ${oc.env:IDENTITY_PATH,null}
-    startup_timeout: 120
+    startup_timeout: 300
     beam_size: 10
     get_retries: 0
   ppo_config:
